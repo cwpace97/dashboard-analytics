@@ -1,0 +1,379 @@
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background: linear-gradient(135deg, #1db954 0%, #191414 100%);
+  min-height: 100vh;
+  color: #fff;
+  padding-bottom: 80px; /* Add space for the ticker */
+}
+
+/* Stock Ticker Animation with Pause */
+@keyframes tickerScroll {
+  0% {
+    transform: translateX(0px);
+  }
+  /* Pause at beginning - stay in position (5s out of 40s = 12.5%) */
+  12.5% {
+    transform: translateX(0px);
+  }
+  /* Then scroll to end */
+  100% {
+    transform: translateX(var(--scroll-distance, -50%));
+  }
+}
+
+/* Pause animation on hover for better UX */
+.ticker-container:hover .ticker-scroll {
+  animation-play-state: paused;
+}
+
+/* Heatmap Styles */
+.heatmap-container {
+  padding: 10px 0;
+  width: 100%;
+}
+
+.heatmap-wrapper {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 12px;
+  padding: 15px 20px;
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  position: relative;
+  overflow: auto;
+  width: 100%;
+}
+
+.month-labels {
+  position: relative;
+  height: 20px;
+  width: 779px; /* 52 weeks * 14px + 51 gaps * 1px = 728px + 51px */
+  margin: 0 auto 6px auto;
+}
+
+.month-label {
+  font-size: 11px;
+  color: #b3b3b3;
+  font-weight: 500;
+}
+
+.day-labels {
+  position: absolute;
+  left: calc(50% - 389.5px - 32px); /* Center - half grid width - label width */
+  top: 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.day-label {
+  font-size: 11px;
+  color: #b3b3b3;
+  height: 14px;
+  line-height: 14px;
+  width: 28px;
+  text-align: right;
+  padding-right: 8px;
+}
+
+.heatmap-grid {
+  display: flex;
+  gap: 1px;
+  margin: 0 auto;
+  justify-content: center;
+}
+
+.heatmap-week {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.heatmap-cell {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.heatmap-cell:hover {
+  transform: scale(1.2);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+/* Heatmap color intensities */
+.heatmap-cell-0 {
+  background-color: #d1d5db;
+  border: 1px solid #d1d5db;
+}
+
+.heatmap-cell-1 {
+  background-color: #86efac;
+  border: 1px solid #86efac;
+}
+
+.heatmap-cell-2 {
+  background-color: #4ade80;
+  border: 1px solid #4ade80;
+}
+
+.heatmap-cell-3 {
+  background-color: #22c55e;
+  border: 1px solid #22c55e;
+}
+
+.heatmap-cell-4 {
+  background-color: #16a34a;
+  border: 1px solid #16a34a;
+}
+
+.out-of-range {
+  opacity: 0.3;
+}
+
+.heatmap-legend {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+  margin-bottom: 0;
+  font-size: 11px;
+  color: #b3b3b3;
+}
+
+.legend-colors {
+  display: flex;
+  gap: 1px;
+}
+
+.legend-colors .heatmap-cell {
+  cursor: default;
+}
+
+.legend-colors .heatmap-cell:hover {
+  transform: none;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.heatmap-tooltip {
+  background: rgba(0, 0, 0, 0.9);
+  color: white;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  animation: tooltipFadeIn 0.15s ease-out;
+}
+
+@keyframes tooltipFadeIn {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) scale(1);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+.container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 20px;
+}
+
+.card {
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(10px);
+  border-radius: 15px;
+  padding: 30px;
+  margin: 20px 0;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+}
+
+.btn {
+  background: #1db954;
+  color: white;
+  border: none;
+  padding: 12px 24px;
+  border-radius: 25px;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  text-decoration: none;
+  display: inline-block;
+  text-align: center;
+}
+
+.btn:hover {
+  background: #1ed760;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(29, 185, 84, 0.4);
+}
+
+.btn-secondary {
+  background: rgba(255, 255, 255, 0.2);
+  color: white;
+}
+
+.btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+  margin-bottom: 30px;
+}
+
+.logo {
+  font-size: 24px;
+  font-weight: 700;
+  color: #1db954;
+}
+
+.user-info {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.user-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 2px solid #1db954;
+}
+
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 20px;
+  margin: 30px 0;
+}
+
+.track-item, .artist-item {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 15px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 10px;
+  margin: 10px 0;
+  transition: all 0.3s ease;
+}
+
+.track-item:hover, .artist-item:hover {
+  background: rgba(255, 255, 255, 0.1);
+  transform: translateX(5px);
+}
+
+.track-image, .artist-image {
+  width: 60px;
+  height: 60px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.track-info, .artist-info {
+  flex: 1;
+}
+
+.track-name, .artist-name {
+  font-weight: 600;
+  margin: 0 0 5px 0;
+  color: #fff;
+}
+
+.track-artist, .artist-genres {
+  color: #b3b3b3;
+  margin: 0;
+  font-size: 14px;
+}
+
+.loading {
+  text-align: center;
+  padding: 40px;
+  color: #b3b3b3;
+}
+
+.error {
+  background: rgba(255, 0, 0, 0.1);
+  color: #ff6b6b;
+  padding: 15px;
+  border-radius: 10px;
+  margin: 20px 0;
+  border: 1px solid rgba(255, 107, 107, 0.3);
+}
+
+.time-filter {
+  display: flex;
+  gap: 10px;
+  margin: 20px 0;
+  justify-content: center;
+}
+
+.time-filter button {
+  padding: 8px 16px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: white;
+  border-radius: 20px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.time-filter button.active {
+  background: #1db954;
+  border-color: #1db954;
+}
+
+.time-filter button:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.time-filter button.active:hover {
+  background: #1ed760;
+}
+
+@media (max-width: 768px) {
+  .container {
+    padding: 15px;
+  }
+  
+  .header {
+    flex-direction: column;
+    gap: 15px;
+    text-align: center;
+  }
+  
+  .dashboard-grid {
+    grid-template-columns: 1fr;
+  }
+  
+  .track-item, .artist-item {
+    padding: 12px;
+  }
+  
+  .track-image, .artist-image {
+    width: 50px;
+    height: 50px;
+  }
+} 

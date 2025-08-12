@@ -1,0 +1,68 @@
+services:
+  # Backend Web Server
+  backend-web:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: music-analytics-backend-web
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./backend:/app/data
+    environment:
+      - NODE_ENV=production
+      - PORT=5000
+      - FRONTEND_URI=http://localhost:3000
+      - SPOTIFY_CLIENT_ID=${SPOTIFY_CLIENT_ID}
+      - SPOTIFY_CLIENT_SECRET=${SPOTIFY_CLIENT_SECRET}
+      - REDIRECT_URI=${REDIRECT_URI:-http://localhost:5000/callback}
+      - DATABASE_PATH=/app/data/listening_history.db
+    networks:
+      - music-analytics-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Data Collection Service
+  data-collector:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: music-analytics-data-collector
+    command: ["npm", "run", "data-collector"]
+    volumes:
+      - ./backend:/app/data
+    environment:
+      - NODE_ENV=production
+      - BACKEND_URL=http://backend-web:5000
+      - DATABASE_PATH=/app/data/listening_history.db
+    networks:
+      - music-analytics-network
+    depends_on:
+      backend-web:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Frontend
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: music-analytics-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend-web
+    environment:
+      - REACT_APP_API_URL=http://localhost:5000
+    networks:
+      - music-analytics-network
+    restart: unless-stopped
+
+networks:
+  music-analytics-network:
+    driver: bridge 
