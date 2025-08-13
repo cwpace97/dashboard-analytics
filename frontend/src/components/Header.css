@@ -195,6 +195,53 @@
   border-color: rgba(255, 255, 255, 0.5);
 }
 
+/* Ski Resort Theme */
+.header-container.ski-theme {
+  background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+  backdrop-filter: none;
+  color: #f0f9ff;
+  border-bottom: 1px solid rgba(59, 130, 246, 0.3);
+}
+
+.header-container.ski-theme .home-button {
+  color: #f0f9ff;
+  background: rgba(255, 255, 255, 0.15);
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+.header-container.ski-theme .home-button:hover {
+  background: rgba(255, 255, 255, 0.25);
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.header-container.ski-theme .page-name {
+  color: #f0f9ff;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+}
+
+.header-container.ski-theme .username {
+  color: #f0f9ff;
+}
+
+.header-container.ski-theme .logout-button {
+  background: rgba(255, 255, 255, 0.15);
+  color: #f0f9ff;
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+.header-container.ski-theme .logout-button:hover {
+  background: rgba(255, 255, 255, 0.25);
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.header-container.ski-theme .user-avatar {
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.header-container.ski-theme .user-avatar:hover {
+  border-color: rgba(255, 255, 255, 0.5);
+}
+
 /* Light Theme (for pages with light backgrounds) */
 .header-container.light-theme {
   background: white;

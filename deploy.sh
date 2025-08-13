@@ -144,6 +144,13 @@ else
     echo "⚠️  Frontend service may still be starting..."
 fi
 
+# Check webscraper service
+if docker-compose ps webscraper | grep -q "Up"; then
+    echo "✅ Webscraper service is running"
+else
+    echo "⚠️  Webscraper service may have issues - check logs with: docker-compose logs webscraper"
+fi
+
 echo ""
 echo "🎉 Deployment complete!"
 echo ""
@@ -161,4 +168,10 @@ echo "🔧 Next steps:"
 echo "   1. Open http://localhost:3000 in your browser"
 echo "   2. Click 'Login with Spotify' to authenticate"
 echo "   3. Start playing music on Spotify"
-echo "   4. Data will be collected automatically every hour" 
+echo "   4. Data will be collected automatically every hour"
+echo "   5. Check out the Ski Resort Conditions dashboard (3rd tile)"
+echo ""
+echo "🎿 Webscraper Features:"
+echo "   - Automatic ski resort data collection every 2 hours"
+echo "   - Manual data refresh available in the UI"
+echo "   - Currently supports Valle Nevado (Chile)" 

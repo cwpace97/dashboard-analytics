@@ -5,6 +5,7 @@ import Login from './components/Login';
 import LandingPage from './components/LandingPage';
 import EnhancedDashboard from './components/EnhancedDashboard';
 import StravaDashboard from './components/StravaDashboard';
+import SkiResortDashboard from './components/SkiResortDashboard';
 import './App.css';
 
 // Configure axios to include credentials
@@ -96,6 +97,14 @@ function App() {
             element={
               isAuthenticated ? 
                 <StravaDashboard user={user} onLogout={handleLogout} /> : 
+                <Navigate to="/login" replace />
+            } 
+          />
+          <Route 
+            path="/ski-resorts" 
+            element={
+              isAuthenticated ? 
+                <SkiResortDashboard user={user} onLogout={handleLogout} /> : 
                 <Navigate to="/login" replace />
             } 
           />

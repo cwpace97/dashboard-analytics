@@ -73,6 +73,9 @@ const LandingPage = ({ user, onLogout }) => {
           handleConnectService('strava');
         }
         break;
+      case 'ski-resort-dashboard':
+        navigate('/ski-resorts');
+        break;
       default:
         console.log('Feature not available yet');
     }
@@ -99,12 +102,18 @@ const LandingPage = ({ user, onLogout }) => {
       type: connections.strava ? 'active-strava' : 'connect-strava',
       service: 'strava'
     },
-    ...Array(6).fill(null).map((_, index) => ({
+    {
+      id: 'ski-resort-dashboard',
+      title: 'Ski Resort Conditions',
+      subtitle: 'View real-time ski resort data',
+      type: 'active-ski',
+      service: 'ski'
+    },
+    ...Array(7).fill(null).map((_, index) => ({
       id: `disabled-${index}`,
       title: 'Coming Soon',
       subtitle: 'More features in development',
       type: 'disabled',
-      icon: '⚡'
     }))
   ];
 

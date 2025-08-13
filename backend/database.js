@@ -168,6 +168,104 @@ class Database {
     this.db.run(createArtistPlayCountsView, (err) => {
       if (err) console.error('Error creating artist_play_counts view:', err.message);
     });
+
+    // Create ski resort tables
+    this.createSkiResortTables();
+  }
+
+  createSkiResortTables() {
+    // Ski resorts table
+    const createSkiResortsTable = `
+      CREATE TABLE IF NOT EXISTS ski_resorts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        resort_key TEXT UNIQUE NOT NULL,
+        name TEXT NOT NULL,
+        url TEXT NOT NULL,
+        country TEXT,
+        timezone TEXT,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `;
+
+    // Ski runs table
+    const createSkiRunsTable = `
+      CREATE TABLE IF NOT EXISTS ski_runs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        resort_id INTEGER,
+        run_name TEXT NOT NULL,
+        difficulty TEXT,
+        sector TEXT,
+        status TEXT,
+        is_groomed BOOLEAN DEFAULT 0,
+        run_type TEXT DEFAULT 'slope',
+        scraped_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (resort_id) REFERENCES ski_resorts (id)
+      )
+    `;
+
+    // Ski lifts table
+    const createSkiLiftsTable = `
+      CREATE TABLE IF NOT EXISTS ski_lifts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        resort_id INTEGER,
+        lift_name TEXT NOT NULL,
+        status TEXT,
+        lift_type TEXT,
+        scraped_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (resort_id) REFERENCES ski_resorts (id)
+      )
+    `;
+
+    // Resort conditions table
+    const createResortConditionsTable = `
+      CREATE TABLE IF NOT EXISTS resort_conditions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        resort_id INTEGER,
+        temperature REAL,
+        weather_condition TEXT,
+        snow_depth REAL,
+        new_snow REAL,
+        conditions_data TEXT,
+        scraped_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (resort_id) REFERENCES ski_resorts (id)
+      )
+    `;
+
+    // Scraping logs table
+    const createScrapingLogsTable = `
+      CREATE TABLE IF NOT EXISTS scraping_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        resort_id INTEGER,
+        scrape_type TEXT,
+        status TEXT,
+        runs_found INTEGER DEFAULT 0,
+        lifts_found INTEGER DEFAULT 0,
+        error_message TEXT,
+        scraped_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (resort_id) REFERENCES ski_resorts (id)
+      )
+    `;
+
+    this.db.run(createSkiResortsTable, (err) => {
+      if (err) console.error('Error creating ski_resorts table:', err.message);
+    });
+
+    this.db.run(createSkiRunsTable, (err) => {
+      if (err) console.error('Error creating ski_runs table:', err.message);
+    });
+
+    this.db.run(createSkiLiftsTable, (err) => {
+      if (err) console.error('Error creating ski_lifts table:', err.message);
+    });
+
+    this.db.run(createResortConditionsTable, (err) => {
+      if (err) console.error('Error creating resort_conditions table:', err.message);
+    });
+
+    this.db.run(createScrapingLogsTable, (err) => {
+      if (err) console.error('Error creating scraping_logs table:', err.message);
+    });
   }
 
   // Store listening history

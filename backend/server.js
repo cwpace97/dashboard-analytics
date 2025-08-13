@@ -1410,6 +1410,369 @@ async function collectStravaDataForAllUsers() {
   });
 }
 
+// SKI RESORT DATA ENDPOINTS
+
+// Get all ski resorts summary
+app.get('/api/ski-resorts', async (req, res) => {
+  try {
+    // Query the database directly for ski resort data
+    const query = `
+      SELECT 
+        r.resort_key,
+        r.name,
+        r.country,
+        COUNT(DISTINCT sr.id) as total_runs,
+        COUNT(DISTINCT CASE WHEN sr.status = 'open' THEN sr.id END) as open_runs,
+        COUNT(DISTINCT sl.id) as total_lifts,
+        COUNT(DISTINCT CASE WHEN sl.status = 'open' THEN sl.id END) as open_lifts,
+        MAX(sr.scraped_at) as last_updated
+      FROM ski_resorts r
+      LEFT JOIN ski_runs sr ON r.id = sr.resort_id
+      LEFT JOIN ski_lifts sl ON r.id = sl.resort_id
+      GROUP BY r.id, r.resort_key, r.name, r.country
+    `;
+    
+    database.db.all(query, [], (err, rows) => {
+      if (err) {
+        console.error('Database error:', err);
+        return res.status(500).json({ 
+          success: false, 
+          error: 'Failed to fetch resort data from database' 
+        });
+      }
+      
+      const resorts = rows.map(row => ({
+        key: row.resort_key,
+        name: row.name,
+        country: row.country,
+        total_runs: row.total_runs || 0,
+        open_runs: row.open_runs || 0,
+        total_lifts: row.total_lifts || 0,
+        open_lifts: row.open_lifts || 0,
+        last_updated: row.last_updated
+      }));
+      
+      // If no resorts in database, return default Valle Nevado
+      if (resorts.length === 0) {
+        resorts.push({
+          key: 'valle_nevado',
+          name: 'Valle Nevado',
+          country: 'Chile',
+          total_runs: 0,
+          open_runs: 0,
+          total_lifts: 0,
+          open_lifts: 0,
+          last_updated: null
+        });
+      }
+      
+      res.json({
+        success: true,
+        resorts: resorts
+      });
+    });
+  } catch (error) {
+    console.error('Error fetching ski resort data:', error);
+    res.status(500).json({ 
+      success: false, 
+      error: 'Failed to fetch ski resort data' 
+    });
+  }
+});
+
+// Get detailed data for a specific resort
+app.get('/api/ski-resorts/:resortKey', async (req, res) => {
+  const { resortKey } = req.params;
+  
+  try {
+    // Get resort info
+    const resortQuery = 'SELECT * FROM ski_resorts WHERE resort_key = ?';
+    
+    database.db.get(resortQuery, [resortKey], (err, resort) => {
+      if (err) {
+        console.error('Database error:', err);
+        return res.status(500).json({ 
+          success: false, 
+          error: 'Failed to fetch resort details from database' 
+        });
+      }
+      
+      if (!resort) {
+        // Return default Valle Nevado data if not found in database
+        if (resortKey === 'valle_nevado') {
+          return res.json({
+            success: true,
+            resort: {
+              key: 'valle_nevado',
+              name: 'Valle Nevado',
+              country: 'Chile',
+              url: 'https://www.vallenevado.com/en/slopes/'
+            },
+            runs: [],
+            lifts: [],
+            conditions: null
+          });
+        } else {
+          return res.status(404).json({ 
+            success: false, 
+            error: 'Resort not found' 
+          });
+        }
+      }
+      
+      const resortId = resort.id;
+      
+      // Get runs
+      const runsQuery = `
+        SELECT run_name, difficulty, sector, status, is_groomed, run_type, scraped_at
+        FROM ski_runs WHERE resort_id = ?
+        ORDER BY sector, run_name
+      `;
+      
+      database.db.all(runsQuery, [resortId], (err, runs) => {
+        if (err) {
+          console.error('Database error fetching runs:', err);
+          runs = [];
+        }
+        
+        // Get lifts
+        const liftsQuery = `
+          SELECT lift_name, status, lift_type, scraped_at
+          FROM ski_lifts WHERE resort_id = ?
+          ORDER BY lift_name
+        `;
+        
+        database.db.all(liftsQuery, [resortId], (err, lifts) => {
+          if (err) {
+            console.error('Database error fetching lifts:', err);
+            lifts = [];
+          }
+          
+          // Get latest conditions
+          const conditionsQuery = `
+            SELECT temperature, weather_condition, snow_depth, new_snow, conditions_data, scraped_at
+            FROM resort_conditions WHERE resort_id = ?
+            ORDER BY scraped_at DESC LIMIT 1
+          `;
+          
+          database.db.get(conditionsQuery, [resortId], (err, conditions) => {
+            if (err) {
+              console.error('Database error fetching conditions:', err);
+              conditions = null;
+            }
+            
+            const response = {
+              success: true,
+              resort: {
+                key: resort.resort_key,
+                name: resort.name,
+                country: resort.country,
+                url: resort.url
+              },
+              runs: runs.map(run => ({
+                name: run.run_name,
+                difficulty: run.difficulty,
+                sector: run.sector,
+                status: run.status,
+                is_groomed: Boolean(run.is_groomed),
+                run_type: run.run_type,
+                scraped_at: run.scraped_at
+              })),
+              lifts: lifts.map(lift => ({
+                name: lift.lift_name,
+                status: lift.status,
+                lift_type: lift.lift_type,
+                scraped_at: lift.scraped_at
+              })),
+              conditions: conditions ? {
+                temperature: conditions.temperature,
+                weather_condition: conditions.weather_condition,
+                snow_depth: conditions.snow_depth,
+                new_snow: conditions.new_snow,
+                additional_data: conditions.conditions_data ? JSON.parse(conditions.conditions_data) : {},
+                scraped_at: conditions.scraped_at
+              } : null
+            };
+            
+            res.json(response);
+          });
+        });
+      });
+    });
+  } catch (error) {
+    console.error('Error fetching resort details:', error);
+    res.status(500).json({ 
+      success: false, 
+      error: 'Failed to fetch resort details' 
+    });
+  }
+});
+
+// Trigger manual scrape for all resorts
+app.post('/api/ski-resorts/scrape', async (req, res) => {
+  try {
+    // Execute the webscraper in the container
+    const { spawn } = require('child_process');
+    
+    console.log('🎿 Triggering manual webscraper execution...');
+    
+    // Try to execute the webscraper from the webscraper container
+    const pythonProcess = spawn('docker', ['exec', 'music-analytics-webscraper', 'python', 'main.py', '--all'], {
+      stdio: 'pipe'
+    });
+    
+    let output = '';
+    let error = '';
+    
+    pythonProcess.stdout.on('data', (data) => {
+      const message = data.toString();
+      output += message;
+      console.log('🎿 Webscraper output:', message);
+    });
+    
+    pythonProcess.stderr.on('data', (data) => {
+      const message = data.toString();
+      error += message;
+      console.error('🎿 Webscraper error:', message);
+    });
+    
+    pythonProcess.on('close', (code) => {
+      console.log(`🎿 Webscraper process exited with code ${code}`);
+      if (code === 0) {
+        console.log('✅ Webscraper executed successfully');
+      } else {
+        console.log('❌ Webscraper failed:', error);
+      }
+    });
+    
+    // Return immediate response
+    res.json({
+      success: true,
+      message: 'Webscraper execution triggered. Check server logs for progress. Refresh the page in a few moments to see updated data.',
+      note: 'This may take 30-60 seconds to complete. Check the browser console or server logs for progress.'
+    });
+    
+  } catch (error) {
+    console.error('Error triggering webscraper:', error);
+    res.status(500).json({ 
+      success: false, 
+      error: 'Failed to trigger webscraper',
+      details: error.message,
+      suggestion: 'Check that the webscraper container is running: docker-compose ps'
+    });
+  }
+});
+
+// Trigger scrape for specific resort
+app.post('/api/ski-resorts/:resortKey/scrape', async (req, res) => {
+  const { resortKey } = req.params;
+  
+  try {
+    // Execute the webscraper for specific resort
+    const { spawn } = require('child_process');
+    
+    console.log(`🎿 Triggering webscraper for ${resortKey}...`);
+    
+    const pythonProcess = spawn('docker', ['exec', 'music-analytics-webscraper', 'python', 'main.py', '--resort', resortKey], {
+      stdio: 'pipe'
+    });
+    
+    let output = '';
+    let error = '';
+    
+    pythonProcess.stdout.on('data', (data) => {
+      const message = data.toString();
+      output += message;
+      console.log(`🎿 Webscraper (${resortKey}) output:`, message);
+    });
+    
+    pythonProcess.stderr.on('data', (data) => {
+      const message = data.toString();
+      error += message;
+      console.error(`🎿 Webscraper (${resortKey}) error:`, message);
+    });
+    
+    pythonProcess.on('close', (code) => {
+      console.log(`🎿 Webscraper (${resortKey}) process exited with code ${code}`);
+      if (code === 0) {
+        console.log(`✅ Webscraper executed successfully for ${resortKey}`);
+      } else {
+        console.log(`❌ Webscraper failed for ${resortKey}:`, error);
+      }
+    });
+    
+    res.json({
+      success: true,
+      message: `Webscraper execution triggered for ${resortKey}. Check server logs for progress. Refresh the page in a few moments to see updated data.`,
+      resort: resortKey,
+      note: 'This may take 30-60 seconds to complete. Check the browser console or server logs for progress.'
+    });
+    
+  } catch (error) {
+    console.error(`Error triggering webscraper for ${resortKey}:`, error);
+    res.status(500).json({ 
+      success: false, 
+      error: `Failed to trigger webscraper for ${resortKey}`,
+      details: error.message,
+      suggestion: 'Check that the webscraper container is running: docker-compose ps'
+    });
+  }
+});
+
+// Help endpoint for webscraper debugging
+app.get('/api/ski-resorts/help', (req, res) => {
+  res.json({
+    success: true,
+    message: 'Ski Resort Webscraper Help',
+    debugging_steps: [
+      {
+        step: 1,
+        action: 'Check if webscraper container is running',
+        command: 'docker-compose ps',
+        expected: 'music-analytics-webscraper should be "Up"'
+      },
+      {
+        step: 2,
+        action: 'Check webscraper logs',
+        command: 'docker-compose logs webscraper',
+        expected: 'Should show webscraper startup and any error messages'
+      },
+      {
+        step: 3,
+        action: 'Test webscraper setup',
+        endpoint: 'GET /api/ski-resorts/debug',
+        expected: 'Should return container status and test results'
+      },
+      {
+        step: 4,
+        action: 'Manually trigger scraper',
+        endpoint: 'POST /api/ski-resorts/scrape',
+        expected: 'Should execute webscraper and populate database'
+      },
+      {
+        step: 5,
+        action: 'Rebuild if needed',
+        command: 'docker-compose build webscraper && docker-compose up -d webscraper',
+        expected: 'Fresh container with all dependencies'
+      }
+    ],
+    endpoints: {
+      'GET /api/ski-resorts': 'Get all resorts summary',
+      'GET /api/ski-resorts/valle_nevado': 'Get Valle Nevado details',
+      'POST /api/ski-resorts/scrape': 'Trigger manual scrape for all resorts',
+      'POST /api/ski-resorts/valle_nevado/scrape': 'Trigger scrape for Valle Nevado',
+      'GET /api/ski-resorts/debug': 'Debug webscraper status',
+      'GET /api/ski-resorts/help': 'This help message'
+    },
+    troubleshooting: {
+      'No data showing': 'Run POST /api/ski-resorts/scrape to trigger data collection',
+      'Container not running': 'Run docker-compose up -d webscraper',
+      'Chrome/Chromium issues': 'Check Docker logs - container handles multi-arch automatically',
+      'Database empty': 'Webscraper runs every 2 hours automatically, or trigger manually'
+    }
+  });
+});
+
 // CRON JOBS SETUP - Hourly data collection
 // Running every hour to ensure fresh data
 console.log('⏰ Setting up automatic data collection schedule (every hour)...');
@@ -1430,6 +1793,36 @@ cron.schedule('0 * * * *', () => {
   const hour = now.getHours();
   console.log(`🏃‍♂️ ${hour}:00 - Running hourly Strava data collection...`);
   collectStravaDataForAllUsers();
+}, {
+  timezone: "UTC"
+});
+
+// Ski resort data collection every 2 hours
+cron.schedule('0 */2 * * *', () => {
+  const now = new Date();
+  const hour = now.getHours();
+  console.log(`🎿 ${hour}:00 - Running ski resort data collection...`);
+  
+  const { spawn } = require('child_process');
+  const pythonProcess = spawn('python3', ['../webscraper/main.py', '--all'], {
+    cwd: __dirname
+  });
+  
+  pythonProcess.stdout.on('data', (data) => {
+    console.log(`🎿 Ski scraper: ${data}`);
+  });
+  
+  pythonProcess.stderr.on('data', (data) => {
+    console.error(`🎿 Ski scraper error: ${data}`);
+  });
+  
+  pythonProcess.on('close', (code) => {
+    if (code === 0) {
+      console.log('🎿 Ski resort data collection completed successfully');
+    } else {
+      console.error(`🎿 Ski resort data collection failed with code ${code}`);
+    }
+  });
 }, {
   timezone: "UTC"
 });

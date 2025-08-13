@@ -4,7 +4,7 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: music-analytics-backend-web
+    container_name: app-backend-web
     ports:
       - "5000:5000"
     volumes:
@@ -18,7 +18,7 @@ services:
       - REDIRECT_URI=${REDIRECT_URI:-http://localhost:5000/callback}
       - DATABASE_PATH=/app/data/listening_history.db
     networks:
-      - music-analytics-network
+      - app-network
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
@@ -32,7 +32,7 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: music-analytics-data-collector
+    container_name: app-data-collector
     command: ["npm", "run", "data-collector"]
     volumes:
       - ./backend:/app/data
@@ -41,7 +41,7 @@ services:
       - BACKEND_URL=http://backend-web:5000
       - DATABASE_PATH=/app/data/listening_history.db
     networks:
-      - music-analytics-network
+      - app-network
     depends_on:
       backend-web:
         condition: service_healthy
@@ -52,7 +52,7 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
-    container_name: music-analytics-frontend
+    container_name: app-frontend
     ports:
       - "3000:80"
     depends_on:
@@ -60,9 +60,37 @@ services:
     environment:
       - REACT_APP_API_URL=http://localhost:5000
     networks:
-      - music-analytics-network
+      - app-network
     restart: unless-stopped
 
+  # Webscraper Service
+  webscraper:
+    build:
+      context: ./webscraper
+      dockerfile: Dockerfile
+    container_name: app-webscraper
+    volumes:
+      - ./backend:/app/backend  # Share database with backend
+      - ./webscraper/logs:/app/logs  # Persistent logs
+    environment:
+      - HEADLESS=true
+      - LOG_LEVEL=INFO
+      - DATABASE_PATH=/app/backend/listening_history.db
+      - SCRAPE_INTERVAL_MINUTES=120
+      - PYTHONUNBUFFERED=1
+    networks:
+      - app-network
+    depends_on:
+      backend-web:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import sys; sys.exit(0)"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
 networks:
-  music-analytics-network:
+  app-network:
     driver: bridge 

@@ -198,6 +198,53 @@
   color: #ea580c;
 }
 
+/* Ski Resort-themed tiles */
+.tile-active-ski {
+  background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+  color: white;
+  position: relative;
+  overflow: hidden;
+}
+
+.tile-active-ski::before {
+  content: '';
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.1) 0%, transparent 50%);
+  animation: snow-shimmer 3s ease-in-out infinite;
+}
+
+@keyframes snow-shimmer {
+  0%, 100% { opacity: 0.3; transform: rotate(0deg); }
+  50% { opacity: 0.6; transform: rotate(180deg); }
+}
+
+.tile-active-ski .tile-title {
+  color: white;
+  position: relative;
+  z-index: 1;
+}
+
+.tile-active-ski .tile-subtitle {
+  color: rgba(255, 255, 255, 0.9);
+  position: relative;
+  z-index: 1;
+}
+
+.tile-active-ski .tile-icon {
+  position: relative;
+  z-index: 1;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.2));
+}
+
+.tile-active-ski:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 30px rgba(59, 130, 246, 0.3);
+}
+
 .tile-content {
   text-align: center;
 }
